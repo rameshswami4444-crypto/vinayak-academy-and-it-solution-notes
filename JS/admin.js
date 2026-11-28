@@ -375,6 +375,98 @@
         return getCourseIdByName(value) || value;
     }
 
+    function getSelectedAdditionalCourseIds(selectId) {
+        const picker = document.getElementById(selectId);
+        return picker ? Array.from(picker.querySelectorAll('[data-course-picker-option]:checked')).map(function (input) { return String(input.value || ""); }).filter(Boolean) : [];
+    }
+
+    function setAdditionalCourseOptions(selectId, selectedIds, primaryId) {
+        const picker = document.getElementById(selectId);
+        if (!picker) return;
+        const selected = new Set((selectedIds || []).map(String));
+        picker.dataset.primaryCourseId = String(primaryId || "");
+        const options = getCourseOptions().filter(function (course) { return String(course.id) !== String(primaryId || ""); });
+        const optionsTarget = picker.querySelector(".course-picker-options");
+        if (!optionsTarget) return;
+        optionsTarget.innerHTML = options.length ? options.map(function (course) {
+            const id = String(course.id);
+            return '<label class="course-picker-option"><input type="checkbox" data-course-picker-option value="' + escapeHtml(id) + '"' + (selected.has(id) ? ' checked' : '') + '><span>' + escapeHtml(course.name) + '</span></label>';
+        }).join("") : '<span class="course-picker-empty">No additional courses available</span>';
+        renderAdditionalCoursePicker(selectId);
+    }
+
+    function renderAdditionalCoursePicker(selectId) {
+        const picker = document.getElementById(selectId);
+        if (!picker) return;
+        const selected = Array.from(picker.querySelectorAll('[data-course-picker-option]:checked'));
+        const chips = picker.querySelector(".course-picker-chips");
+        const placeholder = picker.querySelector(".course-picker-placeholder");
+        const options = getCourseOptions();
+        if (placeholder) placeholder.textContent = selected.length ? selected.length + " course" + (selected.length === 1 ? "" : "s") + " selected" : "Select additional courses";
+        if (chips) chips.innerHTML = selected.map(function (input) {
+            const course = options.find(function (item) { return String(item.id) === String(input.value); });
+            return '<span class="course-picker-chip">' + escapeHtml(course ? course.name : input.value) + '<button type="button" data-remove-course-picker="' + escapeHtml(input.value) + '" aria-label="Remove course">&times;</button></span>';
+        }).join("");
+        const all = picker.querySelector("[data-course-picker-select-all]");
+        if (all) all.checked = selected.length > 0 && selected.length === picker.querySelectorAll('[data-course-picker-option]').length;
+    }
+
+    function bindCoursePickers() {
+        document.querySelectorAll("[data-course-picker]").forEach(function (picker) {
+            if (picker.dataset.pickerBound) return;
+            picker.dataset.pickerBound = "true";
+            const toggle = picker.querySelector(".course-picker-toggle");
+            const menu = picker.querySelector(".course-picker-menu");
+            const search = picker.querySelector(".course-picker-search");
+            toggle.addEventListener("click", function () {
+                const open = menu.hidden;
+                document.querySelectorAll(".course-picker-menu").forEach(function (item) { item.hidden = true; });
+                document.querySelectorAll(".course-picker-toggle").forEach(function (item) { item.setAttribute("aria-expanded", "false"); });
+                menu.hidden = !open;
+                toggle.setAttribute("aria-expanded", String(open));
+                if (open && search) search.focus();
+            });
+            picker.addEventListener("change", function (event) {
+                if (event.target.matches("[data-course-picker-select-all]")) {
+                    picker.querySelectorAll('[data-course-picker-option]').forEach(function (input) { input.checked = event.target.checked; });
+                }
+                renderAdditionalCoursePicker(picker.id);
+            });
+            picker.addEventListener("click", function (event) {
+                const remove = event.target.closest("[data-remove-course-picker]");
+                if (!remove) return;
+                const input = picker.querySelector('[data-course-picker-option][value="' + CSS.escape(remove.dataset.removeCoursePicker) + '"]');
+                if (input) input.checked = false;
+                renderAdditionalCoursePicker(picker.id);
+            });
+            if (search) search.addEventListener("input", function () {
+                const query = search.value.trim().toLowerCase();
+                picker.querySelectorAll(".course-picker-option").forEach(function (option) { option.hidden = query && !option.textContent.toLowerCase().includes(query); });
+            });
+        });
+        document.addEventListener("click", function (event) {
+            if (event.target.closest("[data-course-picker]")) return;
+            document.querySelectorAll(".course-picker-menu").forEach(function (menu) { menu.hidden = true; });
+            document.querySelectorAll(".course-picker-toggle").forEach(function (toggle) { toggle.setAttribute("aria-expanded", "false"); });
+        });
+    }
+
+    async function getStudentEnrollmentIds(studentId) {
+        const result = await window.VinayakAuth.getClient().from("course_enrollments").select("course_id").eq("student_id", studentId).eq("status", "active");
+        if (result.error) throw result.error;
+        return (result.data || []).map(function (row) { return String(row.course_id); });
+    }
+
+    async function saveStudentEnrollments(client, studentId, primaryCourseId, additionalIds) {
+        const ids = Array.from(new Set([primaryCourseId].concat(additionalIds || []).map(String).filter(Boolean)));
+        const existing = await client.from("course_enrollments").select("id, course_id").eq("student_id", studentId);
+        if (existing.error) throw new Error("Multiple-course support is not installed. Execute supabase-multiple-student-courses.sql first.");
+        const active = new Set(ids);
+        await Promise.all((existing.data || []).map(function (row) { return client.from("course_enrollments").update({ status: active.has(String(row.course_id)) ? "active" : "inactive", updated_at: new Date().toISOString() }).eq("id", row.id); }));
+        const result = await client.from("course_enrollments").upsert(ids.map(function (courseId) { return { student_id: studentId, course_id: courseId, status: "active", updated_at: new Date().toISOString() }; }), { onConflict: "student_id,course_id" });
+        if (result.error) throw result.error;
+    }
+
     function getSelectedMaterialCourseIds() {
         return Array.from(document.querySelectorAll('[name="materialCourseIds"]:checked'))
             .map(function (input) { return input.value; })
@@ -1406,6 +1498,7 @@
             const remainingFee = toNumber(getValue("newRemainingFee"));
             const selectedBatch = getBatchById(getValue("newBatch"));
             const selectedCourseId = getSelectedCourseIdFromStudentSelect("newStudentCourse");
+            const additionalCourseIds = getSelectedAdditionalCourseIds("newStudentAdditionalCourses").filter(function (id) { return id !== selectedCourseId; });
 
             const emis = emiMode === "auto" ? buildAutoEmis() : readManualEmis();
 
@@ -1451,6 +1544,7 @@
             if (studentError) {
                 throw studentError;
             }
+            await saveStudentEnrollments(client, studentId, selectedCourseId, additionalCourseIds);
 
             const feePayload = {
                 student_id: studentId,
@@ -1503,10 +1597,13 @@
         students.forEach(function (student) {
             const id = getIdentifier(student);
             const batchName = getStudentBatchName(student);
+            const enrolledCourses = Array.isArray(student.enrolled_courses) && student.enrolled_courses.length
+                ? student.enrolled_courses.map(function (course) { return course.course_name || course.name || course.title || ""; }).filter(Boolean).join(", ")
+                : student.course || "-";
             const row = document.createElement("tr");
             row.innerHTML = [
                 "<td>", escapeHtml(id), "</td><td>", escapeHtml(student.name || "-"), "</td><td>", escapeHtml(student.mobile || "-"),
-                "</td><td>", escapeHtml(student.course || "-"), "</td><td>", escapeHtml(batchName || "-"), "</td>",
+                "</td><td>", escapeHtml(enrolledCourses), "</td><td>", escapeHtml(batchName || "-"), "</td>",
                 '<td><span class="status-badge ', student.account_status === "active" ? "status-paid" : "status-due", '">', escapeHtml(student.account_status), "</span></td>",
                 '<td><div class="erp-row-actions">',
                 '<button type="button" class="table-action-btn" data-view-student="', escapeHtml(id), '">View</button>',
@@ -1652,6 +1749,8 @@
         setValue("editEmail", student.email || "");
         setValue("editStudentPassword", "");
         setValue("editStudentCourse", student.course || "");
+        setAdditionalCourseOptions("editStudentAdditionalCourses", [], getStudentCourseId(student));
+        getStudentEnrollmentIds(studentId).then(function (ids) { setAdditionalCourseOptions("editStudentAdditionalCourses", ids.filter(function (id) { return id !== getStudentCourseId(student); }), getStudentCourseId(student)); }).catch(function (error) { console.warn("Could not load additional courses", error); });
         setBatchSelectOptions("editBatch", getSelectedCourseIdFromStudentSelect("editStudentCourse"), "Select batch", false, getStudentBatchId(student), false);
         setValue("editAdmissionDate", student.admission_date || "");
         setValue("editCourseDuration", student.course_duration || "");
@@ -1866,6 +1965,7 @@
             const feesStatus = getValue("editFeesStatus") || (status === "active" ? "paid" : "due");
             const selectedBatch = getBatchById(getValue("editBatch"));
             const selectedCourseId = getSelectedCourseIdFromStudentSelect("editStudentCourse");
+            const additionalCourseIds = getSelectedAdditionalCourseIds("editStudentAdditionalCourses").filter(function (id) { return id !== selectedCourseId; });
             const payload = {
                 id: studentId,
                 name: getValue("editStudentName"),
@@ -1898,6 +1998,7 @@
             if (error) {
                 throw error;
             }
+            await saveStudentEnrollments(client, studentId, selectedCourseId, additionalCourseIds);
             if (studentId !== originalStudentId) {
                 const feeIdResult = await client.from("student_fees").update({ student_id: studentId }).eq("student_id", originalStudentId);
                 if (feeIdResult.error) throw feeIdResult.error;
@@ -2696,6 +2797,7 @@
     }
 
     function updateCourseControls(errorText) {
+        bindCoursePickers();
         const options = getCourseOptions();
         const nameOptions = options.map(function (course) {
             return { value: course.name, label: course.name };
@@ -2707,6 +2809,8 @@
 
         setSelectOptions("newStudentCourse", nameOptions, "Select course", emptyText);
         setSelectOptions("editStudentCourse", nameOptions, "Select course", emptyText);
+        setAdditionalCourseOptions("newStudentAdditionalCourses", [], "");
+        setAdditionalCourseOptions("editStudentAdditionalCourses", [], "");
         setFilterOptions("studentCourseFilter", nameOptions, "All");
         setFilterOptions("enquiryCourseFilter", nameOptions, "All Courses");
         setFilterOptions("approvedStudentCourseFilter", nameOptions, "All Courses");
@@ -4236,10 +4340,12 @@
         });
         const newStudentCourse = document.getElementById("newStudentCourse");
         if (newStudentCourse) newStudentCourse.addEventListener("change", function () {
+            setAdditionalCourseOptions("newStudentAdditionalCourses", getSelectedAdditionalCourseIds("newStudentAdditionalCourses"), getSelectedCourseIdFromStudentSelect("newStudentCourse"));
             setBatchSelectOptions("newBatch", getSelectedCourseIdFromStudentSelect("newStudentCourse"), "Select batch", false);
         });
         const editStudentCourse = document.getElementById("editStudentCourse");
         if (editStudentCourse) editStudentCourse.addEventListener("change", function () {
+            setAdditionalCourseOptions("editStudentAdditionalCourses", getSelectedAdditionalCourseIds("editStudentAdditionalCourses"), getSelectedCourseIdFromStudentSelect("editStudentCourse"));
             setBatchSelectOptions("editBatch", getSelectedCourseIdFromStudentSelect("editStudentCourse"), "Select batch", false, null, false);
         });
         document.getElementById("previewAutoEmiBtn").addEventListener("click", function () {

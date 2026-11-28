@@ -388,11 +388,6 @@
     }
 
     function getStoredCourses() {
-        const localCourse = window.localStorage.getItem(COURSE_KEY);
-        if (localCourse) {
-            return normalizeCourseValue(localCourse);
-        }
-
         const localCourses = window.localStorage.getItem(COURSES_KEY);
 
         if (localCourses) {
@@ -401,6 +396,11 @@
             } catch (error) {
                 return normalizeCourseValue(localCourses);
             }
+        }
+
+        const localCourse = window.localStorage.getItem(COURSE_KEY);
+        if (localCourse) {
+            return normalizeCourseValue(localCourse);
         }
 
         const session = getStoredSession();
@@ -519,7 +519,8 @@
         const course = normalizeSingleCourse(student.course);
         session.studentId = getStudentIdentifierValue(student);
         session.course = course;
-        session.courses = course ? [course] : [];
+        const enrolledCourses = Array.isArray(student.courses) ? student.courses.map(function (item) { return normalizeSingleCourse(item.course_name || item.name || item.title || item.course || item); }).filter(Boolean) : [];
+        session.courses = enrolledCourses.length ? enrolledCourses : (course ? [course] : []);
         session.sessionId = String(sessionId || student.session_token || student.session_id || "");
         session.session_token = session.sessionId;
         session.feesStatus = normalizeFeesStatus(student.fees_status);
@@ -544,6 +545,7 @@
         window.localStorage.setItem("loggedIn", "true");
         window.localStorage.setItem("studentId", session.studentId);
         window.localStorage.setItem("course", session.course);
+        window.localStorage.setItem("courses", JSON.stringify(session.courses || []));
     }
 
     async function updateStudentSessionToken(client, studentId, sessionId) {

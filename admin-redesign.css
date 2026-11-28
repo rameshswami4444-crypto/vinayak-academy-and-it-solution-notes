@@ -66,3 +66,53 @@ body.admin-page { background: var(--ui-bg); color: var(--ui-ink); font-family: I
 .fee-management-hero { background: var(--ui-card); }
 @media (max-width: 1100px) { .erp-shell { grid-template-columns: 224px minmax(0,1fr); } .erp-main { padding: 18px; } .erp-topbar { grid-template-columns:auto 1fr auto; } .erp-global-search { grid-column: 2 / -1; grid-row: 2; } }
 @media (max-width: 760px) { .erp-shell { display:block; } .erp-sidebar { position:fixed; left:0; top:0; bottom:0; width:270px; transform:translateX(-102%); transition:transform .2s ease; } body.admin-sidebar-open .erp-sidebar { transform:translateX(0); } .erp-main { padding:12px; } .erp-topbar { grid-template-columns:auto 1fr auto; padding:10px; } .erp-menu-btn { display:inline-flex; align-items:center; justify-content:center; } .erp-topbar h1 { font-size:17px; } .erp-top-meta .erp-icon-action span { display:none; } .erp-stats-grid, .erp-dashboard-grid { grid-template-columns:1fr; } .erp-wide-card { grid-column:auto; } }
+.course-picker-field { min-width:0; }
+.course-picker { position:relative; min-width:0; }
+.course-picker-toggle { width:100%; min-height:46px; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 13px; border:1px solid #d8d3e7; border-radius:10px; background:#fff; color:#37324d; cursor:pointer; text-align:left; }
+.course-picker-toggle i { color:#766b91; transition:transform .18s ease; }
+.course-picker-toggle[aria-expanded="true"] i { transform:rotate(180deg); }
+.course-picker-menu { position:absolute; z-index:1200; top:calc(100% + 6px); left:0; right:0; padding:10px; border:1px solid #ded8ee; border-radius:12px; background:#fff; box-shadow:0 16px 35px rgba(37,25,75,.16); }
+.course-picker-search { width:100%; min-height:38px; margin-bottom:8px; padding:0 10px; border:1px solid #e3deee; border-radius:8px; }
+.course-picker-select-all, .course-picker-option { display:flex; align-items:center; gap:9px; min-height:38px; padding:7px 8px; border-radius:8px; cursor:pointer; }
+.course-picker-select-all { border-bottom:1px solid #eeeaf5; margin-bottom:5px; font-weight:700; }
+.course-picker-option:hover, .course-picker-select-all:hover { background:#f7f3ff; }
+.course-picker-option input, .course-picker-select-all input { accent-color:#6d28d9; flex:0 0 auto; }
+.course-picker-options { max-height:220px; overflow:auto; }
+.course-picker-empty { display:block; padding:12px 8px; color:#77718a; font-size:13px; }
+.course-picker-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.course-picker-chip { display:inline-flex; align-items:center; gap:5px; max-width:100%; padding:5px 8px; border:1px solid #ded0ff; border-radius:999px; background:#f5efff; color:#51319b; font-size:12px; font-weight:700; }
+.course-picker-chip button { width:18px; height:18px; padding:0; border:0; border-radius:50%; background:transparent; color:inherit; cursor:pointer; line-height:1; }
+.course-picker-chip button:hover { background:#e5d8ff; }
+@media (max-width:600px) {
+  .course-picker-menu { position:fixed; top:auto; left:10px; right:10px; bottom:12px; max-height:70vh; padding:12px; }
+  .course-picker-options { max-height:45vh; }
+  .course-picker-option, .course-picker-select-all { min-height:44px; }
+}
+
+/* Edit Student keeps the course choices visible inside the form grid. */
+#editStudentAdditionalCourses .course-picker-toggle { display:none; }
+#editStudentAdditionalCourses .course-picker-menu,
+#editStudentAdditionalCourses .course-picker-menu[hidden] {
+  display:block !important;
+  position:static;
+  padding:7px;
+  max-height:174px;
+  overflow:hidden;
+  box-shadow:none;
+  border-radius:9px;
+}
+#editStudentAdditionalCourses .course-picker-search { min-height:32px; margin-bottom:4px; }
+#editStudentAdditionalCourses .course-picker-select-all,
+#editStudentAdditionalCourses .course-picker-option { min-height:30px; padding:4px 6px; font-size:14px; line-height:1.2; }
+#editStudentAdditionalCourses .course-picker-select-all { font-size:12px; }
+#editStudentAdditionalCourses .course-picker-option input,
+#editStudentAdditionalCourses .course-picker-select-all input { width:16px !important; height:16px !important; min-width:16px !important; min-height:16px !important; margin:0; padding:0; accent-color:#6d28d9; }
+#editStudentAdditionalCourses .course-picker-option:has(input:checked) { background:#f3edff; color:#3f237e; }
+#editStudentAdditionalCourses .course-picker-options { max-height:112px; overflow-y:auto; }
+#editStudentAdditionalCourses .course-picker-chips { margin-top:5px; max-height:42px; overflow-y:auto; }
+#editStudentAdditionalCourses .course-picker-chip { padding:3px 7px; font-size:11px; }
+@media (max-width:600px) {
+  #editStudentAdditionalCourses .course-picker-menu,
+  #editStudentAdditionalCourses .course-picker-menu[hidden] { max-height:178px; }
+  #editStudentAdditionalCourses .course-picker-options { max-height:116px; }
+}

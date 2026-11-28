@@ -188,6 +188,17 @@ const courseData = [
         setText("studentIdText", studentId);
     }
 
+    function renderEnrolledCourses(courses) {
+        const target = document.getElementById("enrolledCoursesList");
+        if (!target) return;
+        const rows = Array.isArray(courses) ? courses : [];
+        target.innerHTML = rows.length ? rows.map(function (course) {
+            const id = encodeURIComponent(String(course.id || ""));
+            const name = course.course_name || course.name || course.title || "Course";
+            return '<article class="student-enrolled-course-card"><div><strong>' + escapeHtml(name) + '</strong><small>' + escapeHtml(course.status || "Active") + '</small></div><a class="student-link-btn" href="studymaterial.html?course_id=' + id + '">Open Materials</a></article>';
+        }).join("") : '<p class="student-empty">No enrolled courses found.</p>';
+    }
+
     function renderAssignments(courseData) {
         const target = document.getElementById("studentAssignmentList");
         if (!target) return;
@@ -265,6 +276,7 @@ const courseData = [
         let student = dashboard.student || {};
         let fees = dashboard.fee ? [dashboard.fee] : [];
         let emis = dashboard.emis || [];
+        const enrolledCourses = dashboard.courses || [];
         if (!student.id) {
             const students = await safeFetch(window.VinayakAuth.getStudentsTableName(), function (table) {
                 return table.select("id, name, father_name, course, course_id, batch_id, batch, mobile, account_status, fees_status, due_date").eq(window.VinayakAuth.getStudentIdentifierColumn(), studentId).limit(1);
@@ -302,6 +314,7 @@ const courseData = [
             node.textContent = student.batch || "-";
         });
         renderHomeSummary(studentId, student, courseData);
+        renderEnrolledCourses(enrolledCourses);
         const hasOverdueEmi = renderEmi(fees[0], emis);
         document.getElementById("studentBlockedBanner").hidden = !hasOverdueEmi;
         renderRecentMaterial(courseData, notes);

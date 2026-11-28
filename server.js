@@ -1348,6 +1348,21 @@ async function getStudentCourseIds(client, student) {
     const courseIds = [];
     const directCourseId = String(student && student.course_id || "").trim();
     if (directCourseId) courseIds.push(directCourseId);
+    // The legacy students.course_id remains the primary course. Active
+    // junction rows extend access without changing fees or the old schema.
+    const enrollmentResult = await client
+        .from("course_enrollments")
+        .select("course_id")
+        .eq("student_id", String(student && student.id || ""))
+        .eq("status", "active");
+    if (!enrollmentResult.error) {
+        (enrollmentResult.data || []).forEach(function (row) {
+            const id = String(row.course_id || "").trim();
+            if (id && !courseIds.includes(id)) courseIds.push(id);
+        });
+    } else if (!['42P01', 'PGRST205', 'PGRST204'].includes(enrollmentResult.error.code)) {
+        throw enrollmentResult.error;
+    }
     const courseName = String(student && (student.course || student.course_name) || "").trim();
     if (!courseName) return courseIds;
 
@@ -1362,6 +1377,15 @@ async function getStudentCourseIds(client, student) {
         }
     });
     return courseIds;
+}
+
+async function getStudentCourses(client, student) {
+    const ids = await getStudentCourseIds(client, student);
+    if (!ids.length) return [];
+    const result = await client.from("courses").select("id, course_name, duration, total_fee").in("id", ids);
+    if (result.error) throw result.error;
+    const order = new Map(ids.map(function (id, index) { return [String(id), index]; }));
+    return (result.data || []).sort(function (a, b) { return order.get(String(a.id)) - order.get(String(b.id)); });
 }
 
 async function canAccessMaterial(client, note, courseIds) {
@@ -2133,7 +2157,8 @@ app.post("/api/auth/login", async function (request, response) {
         const sessionId = crypto.randomBytes(32).toString("base64url");
         await client.from("students").update({ session_id: sessionId, failed_attempts: 0, locked_until: null, last_failed_login: null }).eq("id", student.id);
         const fresh = await syncStudentOverdueStatus(client, Object.assign({}, student, { session_id: sessionId }));
-        response.json({ success: true, role: "student", student: sanitizeStudent(fresh), session_token: sessionId, redirect: "/dashboard.html" });
+        const enrolledCourses = await getStudentCourses(client, fresh);
+        response.json({ success: true, role: "student", student: Object.assign(sanitizeStudent(fresh), { courses: enrolledCourses }), session_token: sessionId, redirect: "/dashboard.html" });
     } catch (error) {
         sendApiError(response, 500, "Login failed.", error);
     }
@@ -2441,9 +2466,11 @@ app.get("/api/student/profile", async function (request, response) {
     try {
         const resolved = await resolveStudentForApi(request);
         const finance = await getStudentFinanceRows(resolved.client, resolved.auth.studentId);
+        const courses = await getStudentCourses(resolved.client, resolved.student);
         response.json({
             success: true,
             student: sanitizeStudent(resolved.student),
+            courses: courses,
             fee: finance.fee,
             emis: finance.emis
         });
@@ -2456,6 +2483,7 @@ app.get("/api/dashboard", async function (request, response) {
     try {
         const resolved = await resolveStudentForApi(request);
         const finance = await getStudentFinanceRows(resolved.client, resolved.auth.studentId);
+        const courses = await getStudentCourses(resolved.client, resolved.student);
         const announcementResult = await resolved.client
             .from("announcements")
             .select(ANNOUNCEMENT_COLUMNS)
@@ -2464,6 +2492,7 @@ app.get("/api/dashboard", async function (request, response) {
         response.json({
             success: true,
             student: sanitizeStudent(resolved.student),
+            courses: courses,
             fee: finance.fee,
             emis: finance.emis,
             announcements: announcementResult.data || []
@@ -3357,7 +3386,12 @@ app.get("/api/admin/students", async function (request, response) {
             .order("id", { ascending: false })
             .range(pageSettings.from, pageSettings.to);
         if (result.error) throw result.error;
-        sendPaged(response, result.data || [], result.count, pageSettings);
+        const students = await Promise.all((result.data || []).map(async function (student) {
+            let enrolledCourses = [];
+            try { enrolledCourses = await getStudentCourses(client, student); } catch (error) { if (!['42P01', 'PGRST205', 'PGRST204'].includes(error.code)) throw error; }
+            return Object.assign({}, student, { enrolled_courses: enrolledCourses });
+        }));
+        sendPaged(response, students, result.count, pageSettings);
     } catch (error) {
         sendApiError(response, 500, error.message || "Could not load students.", error);
     }

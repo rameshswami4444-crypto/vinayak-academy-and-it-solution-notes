@@ -154,9 +154,11 @@
         const studentId = getStudentId(session);
         let student = {};
         let fee = {};
+        let courses = [];
         try {
             const profile = await fetchStudentProfilePayload();
             student = profile.student || {};
+            courses = profile.courses || [];
             fee = profile.fee || {};
         } catch (error) {
             console.warn("Student profile API failed; falling back to direct Supabase queries.", error);
@@ -171,6 +173,7 @@
             ["Name", student.name || "-"],
             ["Father Name", student.father_name || "-"],
             ["Course", student.course || "-"],
+            ["My Courses", courses.length ? courses.map(function (course) { return course.course_name || course.name || course.title || ""; }).filter(Boolean).join(", ") : (student.course || "-")],
             ["Batch", student.batch || "-"],
             ["Mobile", student.mobile || "-"],
             ["Email", student.email || "-"],

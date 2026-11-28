@@ -44,6 +44,8 @@
             ["Assignments", "clipboard-check", ROOT_PREFIX + "assignments.html"],
             ["Video Lectures", "circle-play", ROOT_PREFIX + "videolecures.html"],
             ["EMI & Payments", "wallet-cards", ROOT_PREFIX + "emi.html"],
+            ["Attendance", "calendar-check", ROOT_PREFIX + "profile.html#attendance"],
+            ["Test Marks", "chart-no-axes-column", ROOT_PREFIX + "dashboard.html#test-marks"],
             ["Notices", "megaphone", ROOT_PREFIX + "notices.html"],
             ["Profile", "badge-check", ROOT_PREFIX + "profile.html"],
             ["Logout", "log-out", ROOT_PREFIX + "login.html"]
@@ -178,6 +180,15 @@
         button.dataset.noticeBound = "true";
         button.addEventListener("click", function () {
             window.location.href = ROOT_PREFIX + "notices.html";
+        });
+    }
+
+    function bindProfileButton() {
+        const button = document.querySelector(".student-avatar-btn");
+        if (!button || button.dataset.profileBound) return;
+        button.dataset.profileBound = "true";
+        button.addEventListener("click", function () {
+            window.location.href = ROOT_PREFIX + "profile.html";
         });
     }
 
@@ -425,6 +436,7 @@
         bindLogout();
         bindSidebar();
         bindNotifications();
+        bindProfileButton();
         bindSearch();
         highlightActiveNav();
         ensureMobileBottomNav();
