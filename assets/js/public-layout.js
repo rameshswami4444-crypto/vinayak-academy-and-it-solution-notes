@@ -10,7 +10,7 @@
         email: "vca.academysog@gmail.com",
         emailHref: "mailto:vca.academysog@gmail.com",
         address: "Behind new Bus stand Suratgarh sri ganganagar 335804 (Rajasthan)",
-        mapHref: "https://www.google.com/maps/search/?api=1&query=Behind%20new%20Bus%20stand%20Suratgarh%20sri%20ganganagar%20335804%20Rajasthan",
+        mapHref: "https://www.google.com/maps/place/Vinayak+Academy+and+IT+Solution/@29.3129666,73.9023452,19.35z/data=!4m14!1m7!3m6!1s0x391673766979825d:0xb9fdea7f20bb853b!2sBus+stand!8m2!3d29.313237!4d73.9037334!16s%2Fg%2F11tfq37df0!3m5!1s0x39167363052d995b:0xd982110349a963b3!8m2!3d29.3133081!4d73.9021445!16s%2Fg%2F11ldpcshw3?entry=ttu&g_ep=EgoyMDI2MTIxNi4wIKXMDSoASAFQAw%3D%3D",
         whatsappHref: "https://wa.me/919950756514"
     };
 
